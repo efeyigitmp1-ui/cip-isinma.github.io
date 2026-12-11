@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Termal Çip Geri Besleme ve Isı Haritası Simülasyonu</title>
+    <style>
+        /* TEMEL SIFIRLAMA VE DEĞİŞKENLER */
+        :root {
+            --bg-dark: #07090e;
+            --bg-panel: #0f1420;
+            --border-glow: #1e293b;
+            --neon-cyan: #00f3ff;
+            --neon-orange: #ff5e00;
+            --neon-red: #ff003c;
+            --neon-green: #00ff88;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(0, 243, 255, 0.04) 0%, transparent 50%),
+                radial-gradient(circle at 85% 30%, rgba(255, 94, 0, 0.04) 0%, transparent 50%);
+        }
+
+        /* ÜST BAŞLIK VE NAVİGASYON */
+        header {
+            background: rgba(15, 20, 32, 0.9);
+            border-bottom: 1px solid var(--border-glow);
+            padding: 1rem 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .chip-icon {
+            width: 36px;
+            height: 36px;
+            border: 2px solid var(--neon-cyan);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.4);
+            position: relative;
+        }
+
+        .chip-icon::after {
+            content: '';
+            width: 16px;
+            height: 16px;
+            background: var(--neon-orange);
+            border-radius: 3px;
+            box-shadow: 0 0 8px var(--neon-orange);
+            animation: pulseCore 2s infinite alternate;
+        }
+
+        @keyframes pulseCore {
+            0% { background: var(--neon-cyan); box-shadow: 0 0 8px var(--neon-cyan); }
+            100% { background: var(--neon-orange); box-shadow: 0 0 12px var(--neon-orange); }
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, var(--neon-cyan), #fff, var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid var(--border-glow);
+            color: var(--text-muted);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: all 0.25s ease;
+        }
+
+        .tab-btn:hover {
+            color: #fff;
+            border-color: var(--neon-cyan);
+        }
+
+        .tab-btn.active {
+            background: rgba(0, 243, 255, 0.15);
+            color: var(--neon-cyan);
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+        }
+
+        /* ANA İÇERİK ALANI */
+        main {
+            flex: 1;
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        .section-view {
+            display: none;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .section-view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* KARTLAR VE PANEL YAPISI */
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 960px) {
+            .grid-layout {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            padding: 1.25rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-weight: 600;
+            background: rgba(0, 243, 255, 0.15);
+            color: var(--neon-cyan);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+        }
+
+        /* SİMÜLASYON KANVASI */
+        .canvas-wrapper {
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            background: #05070b;
+            border-radius: 12px;
+            border: 1px solid #1e293b;
+            position: relative;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* OYUN KONTROL VE HUD */
+        .hud-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat-box {
+            background: rgba(7, 9, 14, 0.7);
+            border: 1px solid var(--border-glow);
+            border-radius: 10px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-val {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* BUTONLAR VE SLIDERLAR */
+        .control-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--neon-cyan);
+            cursor: pointer;
+            height: 6px;
+            background: #1e293b;
+            border-radius: 5px;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border-radius: 10px;
+            border: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00c6ff, #0072ff);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(0, 114, 255, 0.35);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 243, 255, 0.5);
+        }
+
+        .btn-cool {
+            background: linear-gradient(135deg, #00f3ff, #00a8b5);
+            color: #05070b;
+            box-shadow: 0 4px 15px rgba(0, 243, 255, 0.3);
+        }
+
+        .btn-cool:active {
+            transform: scale(0.97);
+        }
+
+        .btn-danger {
+            background: rgba(255, 0, 60, 0.15);
+            border: 1px solid var(--neon-red);
+            color: var(--neon-red);
+        }
+
+        .btn-danger:hover {
+            background: var(--neon-red);
+            color: #fff;
+        }
+
+        /* ZİHİN HARİTASI & DİYAGRAM ALANI */
+        .mindmap-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .svg-diagram-box {
+            background: #070a10;
+            border-radius: 12px;
+            border: 1px solid var(--border-glow);
+            padding: 1rem;
+            overflow-x: auto;
+        }
+
+        /* TEKNİK RAPOR KARTLARI */
+        .report-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .report-item {
+            background: rgba(7, 9, 14, 0.6);
+            border: 1px solid var(--border-glow);
+            border-left: 4px solid var(--neon-cyan);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .report-item.hot {
+            border-left-color: var(--neon-orange);
+        }
+
+        .report-item h3 {
+            font-size: 1rem;
+            margin-bottom: 0.6rem;
+            color: #fff;
+        }
+
+        .report-item p {
+            font-size: 0.875rem;
+            line-height: 1.6;
+            color: var(--text-muted);
+        }
+
+        /* BİLDİRİM KUTUSU (ALERT YERİNE) */
+        .toast-msg {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(15, 20, 32, 0.95);
+            border: 1px solid var(--neon-cyan);
+            color: #fff;
+            padding: 0.85rem 1.25rem;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+            z-index: 999;
+            transform: translateY(120%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-size: 0.875rem;
+            max-width: 320px;
+        }
+
+        .toast-msg.show {
+            transform: translateY(0);
+        }
+
+        /* MOBİL DOKUNMATİK YARDIMCI */
+        .mobile-hint {
+            font-size: 0.8rem;
+            color: var(--neon-cyan);
+            text-align: center;
+            margin-top: 0.5rem;
+            opacity: 0.85;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ÜST BAŞLIK VE SEKMELER -->
+    <header>
+        <div class="logo-area">
+            <div class="chip-icon"></div>
+            <div>
+                <h1>TERMAL ÇİP KONTROL & SİMÜLASYON</h1>
+                <span style="font-size: 0.72rem; color: var(--text-muted);">Yapay Zekâ Destekli Isı Haritası ve Geri Besleme Sistemi</span>
+            </div>
+        </div>
+        <nav class="nav-tabs" role="tablist">
+            <button class="tab-btn active" onclick="switchTab('sim')" id="tab-sim">1. Termal Simülasyon & Oyun</button>
+            <button class="tab-btn" onclick="switchTab('loop')" id="tab-loop">2. Geri Besleme & Zihin Haritası</button>
+            <button class="tab-btn" onclick="switchTab('report')" id="tab-report">3. Rapor 1: Teknik Analiz</button>
+        </nav>
+    </header>
+
+    <main>
+        <!-- SEKME 1: NEON MİKROİŞLEMCİ ISI HARİTASI VE OYUN (Oyun.html & OyunMobil.html Konsepti) -->
+        <section id="view-sim" class="section-view active">
+            <div class="grid-layout">
+                <!-- Sol Panel: Canlı Çip Isı Haritası ve Oyun Kanvası -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <span>🔥 Neon Mikroişlemci Isı Haritası</span>
+                        </div>
+                        <span class="badge" id="system-status">DURUM: İZLEME MODU</span>
+                    </div>
+
+                    <!-- Anlık Telemetri Göstergeleri -->
+                    <div class="hud-bar">
+                        <div class="stat-box">
+                            <div class="stat-label">Çekirdek Sıcaklığı</div>
+                            <div class="stat-val" id="val-temp" style="color: var(--neon-cyan);">42°C</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Sinyal Kararlılığı</div>
+                            <div class="stat-val" id="val-signal" style="color: var(--neon-green);">%100</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Soğutma Enerjisi</div>
+                            <div class="stat-val" id="val-coolant" style="color: #38bdf8;">%100</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Simülasyon Skoru</div>
+                            <div class="stat-val" id="val-score" style="color: #facc15;">0</div>
+                        </div>
+                    </div>
+
+                    <!-- 3D İzometrik Çip ve Isı Dalgası Kanvası -->
+                    <div class="canvas-wrapper" id="canvas-container">
+                        <canvas id="chipCanvas"></canvas>
+                    </div>
+                    <p class="mobile-hint">💡 İpucu: Aşırı ısınan çekirdek bölgelerine dokunarak veya tıklayarak doğrudan sıvı azot soğutma darbesi uygulayın!</p>
+                </div>
+
+                <!-- Sağ Panel: Yapay Zekâ ve Termal Kontrol Paneli -->
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🎛️ Termal Geri Besleme Kontrolü</div>
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>İşlemci Yükü (GHz / TDP)</span>
+                            <span id="lbl-load" style="color: var(--neon-orange); font-weight: bold;">%50</span>
+                        </div>
+                        <input type="range" id="slider-load" min="10" max="100" value="50">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Sıvı Soğutma Pompa Hızı</span>
+                            <span id="lbl-pump" style="color: var(--neon-cyan); font-weight: bold;">%45</span>
+                        </div>
+                        <input type="range" id="slider-pump" min="0" max="100" value="45">
+                    </div>
+
+                    <div class="control-group" style="background: rgba(0,243,255,0.06); padding: 0.75rem; border-radius: 10px; border: 1px solid rgba(0,243,255,0.2);">
+                        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 0.85rem;">
+                            <span>🤖 Yapay Zekâ Otomatik Dengeleme</span>
+                            <input type="checkbox" id="toggle-ai" style="width: 18px; height: 18px; accent-color: var(--neon-cyan);">
+                        </label>
+                        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.4rem;">
+                            Aktif edildiğinde YZ, ısı haritasını okuyarak soğutma kanallarını otomatik yönlendirir.
+                        </p>
+                    </div>
+
+                    <button class="action-btn btn-primary" id="btn-start-game">
+                        ▶ Termal Savunma Oyununu Başlat
+                    </button>
+
+                    <button class="action-btn btn-cool" id="btn-pulse-cool">
+                        ❄️ Acil Kriyojenik Soğutma Darbesi
+                    </button>
+
+                    <button class="action-btn btn-danger" id="btn-reset">
+                        ↺ Sistemi Sıfırla
+                    </button>
+
+                    <!-- Canlı Sinyal Osiloskopu (Neon Isı Haritasından Sinyale) -->
+                    <div style="margin-top: 1rem;">
+                        <div class="control-label">
+                            <span>Neon Isı Haritasından Sinyale (Telemetri)</span>
+                            <span style="color: var(--neon-green);">CANLI</span>
+                        </div>
+                        <div style="height: 85px; background: #05070b; border-radius: 8px; border: 1px solid #1e293b; overflow: hidden;">
+                            <canvas id="signalCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKME 2: ÇİPTE TERMAL GERİ BESLEME DÖNGÜSÜ & ZİHİN HARİTASI -->
+        <section id="view-loop" class="section-view">
+            <div class="mindmap-container">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🔄 Çipte Termal Geri Besleme Döngüsü ve Zihin Haritası</div>
+                        <span class="badge">İNTERAKTİF MİMARİ</span>
+                    </div>
+                    <p style="font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1rem;">
+                        Aşağıdaki düğümlere tıklayarak <strong>Yapay Zekâdan Termal Çip Haritasına</strong> uzanan kapalı çevrim kontrol sisteminin aşamalarını inceleyebilirsiniz.
+                    </p>
+
+                    <div class="svg-diagram-box">
+                        <svg viewBox="0 0 900 380" width="100%" style="min-width: 680px; display: block;">
+                            <defs>
+                                <filter id="glowCyan" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feGaussianBlur stdDeviation="4" result="blur" />
+                                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                                </filter>
+                                <filter id="glowOrange" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feGaussianBlur stdDeviation="4" result="blur" />
+                                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                                </filter>
+                                <marker id="arrowCyan" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+                                    <path d="M0,0 L0,6 L9,3 z" fill="#00f3ff" />
+                                </marker>
+                                <marker id="arrowOrange" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+                                    <path d="M0,0 L0,6 L9,3 z" fill="#ff5e00" />
+                                </marker>
+                            </defs>
+
+                            <!-- Bağlantı Çizgileri -->
+                            <path d="M 230 100 L 340 100" stroke="#ff5e00" stroke-width="3" fill="none" marker-end="url(#arrowOrange)" />
+                            <path d="M 550 100 L 660 100" stroke="#00f3ff" stroke-width="3" fill="none" marker-end="url(#arrowCyan)" />
+                            <path d="M 760 150 L 760 250 L 550 250" stroke="#00f3ff" stroke-width="3" fill="none" marker-end="url(#arrowCyan)" />
+                            <path d="M 340 250 L 130 250 L 130 155" stroke="#00ff88" stroke-width="3" stroke-dasharray="6,4" fill="none" marker-end="url(#arrowCyan)" />
+
+                            <!-- Düğüm 1: Mikroişlemci Çekirdeği -->
+                            <g class="map-node" style="cursor:pointer;" onclick="showNodeDetail(1)">
+                                <rect x="30" y="50" width="200" height="100" rx="14" fill="#131926" stroke="#ff5e00" stroke-width="2" filter="url(#glowOrange)" />
+                                <text x="130" y="90" fill="#ff5e00" font-size="14" font-weight="bold" text-anchor="middle">1. MİKROİŞLEMCİ YÜKÜ</text>
+                                <text x="130" y="115" fill="#cbd5e1" font-size="12" text-anchor="middle">Yüksek Frekans & Isı Üretimi</text>
+                            </g>
+
+                            <!-- Düğüm 2: Neon Isı Haritasından Sinyale -->
+                            <g class="map-node" style="cursor:pointer;" onclick="showNodeDetail(2)">
+                                <rect x="345" y="50" width="200" height="100" rx="14" fill="#131926" stroke="#facc15" stroke-width="2" />
+                                <text x="445" y="90" fill="#facc15" font-size="14" font-weight="bold" text-anchor="middle">2. TERMAL SENSÖR AĞI</text>
+                                <text x="445" y="115" fill="#cbd5e1" font-size="12" text-anchor="middle">Neon Isı Haritasından Sinyale</text>
+                            </g>
+
+                            <!-- Düğüm 3: Yapay Zekâ Analizi -->
+                            <g class="map-node" style="cursor:pointer;" onclick="showNodeDetail(3)">
+                                <rect x="665" y="50" width="200" height="100" rx="14" fill="#131926" stroke="#00f3ff" stroke-width="2" filter="url(#glowCyan)" />
+                                <text x="765" y="90" fill="#00f3ff" font-size="14" font-weight="bold" text-anchor="middle">3. YAPAY ZEKÂ MODELİ</text>
+                                <text x="765" y="115" fill="#cbd5e1" font-size="12" text-anchor="middle">Termal Tahmin & Optimizasyon</text>
+                            </g>
+
+                            <!-- Düğüm 4: Mikro-Akışkan Soğutma Tepkisi -->
+                            <g class="map-node" style="cursor:pointer;" onclick="showNodeDetail(4)">
+                                <rect x="345" y="200" width="200" height="100" rx="14" fill="#131926" stroke="#00ff88" stroke-width="2" />
+                                <text x="445" y="240" fill="#00ff88" font-size="14" font-weight="bold" text-anchor="middle">4. GERİ BESLEME TEPKİSİ</text>
+                                <text x="445" y="265" fill="#cbd5e1" font-size="12" text-anchor="middle">Dinamik Soğutma & Voltaj Ayarı</text>
+                            </g>
+
+                            <!-- Merkez Etiket -->
+                            <text x="445" y="345" fill="#94a3b8" font-size="13" text-anchor="middle">Kapalı Çevrim Otonom Termal Yönetim Mimarisi (NotebookLM Zihin Haritası Özeti)</text>
+                        </svg>
+                    </div>
+
+                    <div id="node-detail-box" style="margin-top: 1rem; padding: 1rem; background: rgba(0,243,255,0.08); border: 1px solid var(--neon-cyan); border-radius: 10px;">
+                        <h4 style="color: var(--neon-cyan); margin-bottom: 0.3rem;">📌 Düğüm Detayı: Sistem Genel Bakışı</h4>
+                        <p style="font-size: 0.875rem; color: var(--text-main);">Diyagramdaki herhangi bir kutucuğa tıklayarak o aşamanın çalışma prensibini görüntüleyebilirsiniz.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKME 3: RAPOR 1 - TEKNİK DOKÜMANTASYON -->
+        <section id="view-report" class="section-view">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">📄 Rapor 1: Yapay Zekâdan Termal Çip Haritasına Teknik İnceleme</div>
+                    <span class="badge">DOKÜMAN ÖZETİ</span>
+                </div>
+
+                <div class="report-grid">
+                    <div class="report-item hot">
+                        <h3>1. Termal Darboğaz ve Sıcak Noktalar (Hotspots)</h3>
+                        <p>
+                            Modern yüksek yoğunluklu mikroişlemcilerde transistör yoğunluğunun artması, milimetrekare başına düşen ısı akısını kritik seviyelere taşır. Videoda görüldüğü üzere kontrolsüz ısınma çekirdek merkezinde alev benzeri termal yükselmeye yol açarak işlemci ömrünü kısaltır.
+                        </p>
+                    </div>
+
+                    <div class="report-item">
+                        <h3>2. Neon Isı Haritasından Sinyale Dönüşüm</h3>
+                        <p>
+                            Çip yüzeyine yerleştirilen mikro-termal diyotlar ve kızılötesi sensörler, sıcaklık dağılımını gerçek zamanlı neon ısı haritalarına dönüştürür. Bu görsel veriler yüksek hızlı dijital telemetri sinyallerine çevrilerek kontrol ünitesine aktarılır.
+                        </p>
+                    </div>
+
+                    <div class="report-item">
+                        <h3>3. Yapay Zekâ Destekli Öngörücü Soğutma</h3>
+                        <p>
+                            Geleneksel fan ve pompa sistemleri sıcaklık yükseldikten sonra tepki verirken; yapay zekâ algoritmaları işlem yükünü önceden analiz ederek sıcak noktalar oluşmadan mikro-kanallara mavi kriyojenik soğutma akışı yönlendirir.
+                        </p>
+                    </div>
+
+                    <div class="report-item hot">
+                        <h3>4. Mobil ve Masaüstü Etkileşimli Simülasyon</h3>
+                        <p>
+                            Geliştirilen simülasyon motoru hem masaüstü fare etkileşimlerine hem de mobil dokunmatik ekranlara tam uyumlu olacak şekilde tasarlanmıştır. Kullanıcılar termal geri besleme döngüsünü bizzat test edebilir.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- BİLDİRİM KUTUSU -->
+    <div id="toast" class="toast-msg"></div>
+
+    <script>
+        /* ==========================================================================
+           1. SEKME YÖNETİMİ VE BİLDİRİM SİSTEMİ (HARİCİ KÜTÜPHANESİZ)
+           ========================================================================== */
+        function switchTab(tabId) {
+            document.querySelectorAll('.section-view').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById('view-' + tabId).classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+
+            if (tabId === 'sim') {
+                resizeCanvases();
+            }
+        }
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        /* ==========================================================================
+           2. ZİHİN HARİTASI DÜĞÜM DETAYLARI
+           ========================================================================== */
+        const nodeDetails = {
+            1: {
+                title: "1. Mikroişlemci Yükü ve Isı Üretimi",
+                desc: "İşlemci çekirdekleri yüksek frekansta çalışırken elektrik enerjisinin bir kısmı doğrudan ısıya dönüşür. Bu durum çipin merkezinde yüksek termal yoğunluk (turuncu/kırmızı bölge) oluşturur."
+            },
+            2: {
+                title: "2. Neon Isı Haritasından Sinyale",
+                desc: "Çip üzerindeki sensör matrisi her milisaniyede sıcaklık haritasını çıkarır. Renk gradyanları (mavi: soğuk, turuncu: sıcak) sayısal gerilim sinyallerine dönüştürülerek işlenir."
+            },
+            3: {
+                title: "3. Yapay Zekâ Termal Tahmin Modeli",
+                desc: "Elde edilen sinyaller hafif yapay zekâ modelinden geçirilerek 500ms sonraki sıcaklık artışı tahmin edilir ve en verimli soğutma rotası hesaplanır."
+            },
+            4: {
+                title: "4. Kapalı Çevrim Geri Besleme Tepkisi",
+                desc: "Mikro-akışkan kanallarındaki soğutucu sıvı debisi artırılır (mavi enerji dalgası) ve gerekirse dinamik frekans ölçekleme (DVFS) ile çekirdek güvenli sıcaklığa çekilir."
+            }
+        };
+
+        function showNodeDetail(id) {
+            const box = document.getElementById('node-detail-box');
+            const info = nodeDetails[id];
+            box.innerHTML = `
+                <h4 style="color: var(--neon-cyan); margin-bottom: 0.35rem;">📌 ${info.title}</h4>
+                <p style="font-size: 0.875rem; color: var(--text-main); line-height: 1.5;">${info.desc}</p>
+            `;
+        }
+
+        /* ==========================================================================
+           3. NEON MİKROİŞLEMCİ ISI HARİTASI & TERMAL SAVUNMA OYUN MOTORU
+           ========================================================================== */
+        const chipCanvas = document.getElementById('chipCanvas');
+        const chipCtx = chipCanvas.getContext('2d');
+        const signalCanvas = document.getElementById('signalCanvas');
+        const signalCtx = signalCanvas.getContext('2d');
+
+        // Sistem Durum Değişkenleri
+        let state = {
+            coreTemp: 42.0,       // Santigrat derece (30 - 115)
+            cpuLoad: 50,          // %
+            pumpSpeed: 45,        // %
+            coolantEnergy: 100,   // %
+            signalStability: 100, // %
+            score: 0,
+            isGameRunning: false,
+            aiEnabled: false,
+            time: 0,
+            hotspots: [],         // Tıklanabilir sıcak noktalar (Oyun mekaniği)
+            particles: []         // Isı ve soğutma parçacıkları
+        };
+
+        // UI Elemanları
+        const elTemp = document.getElementById('val-temp');
+        const elSignal = document.getElementById('val-signal');
+        const elCoolant = document.getElementById('val-coolant');
+        const elScore = document.getElementById('val-score');
+        const elStatus = document.getElementById('system-status');
+        const sliderLoad = document.getElementById('slider-load');
+        const sliderPump = document.getElementById('slider-pump');
+        const toggleAi = document.getElementById('toggle-ai');
+
+        // Kanvas Boyutlandırma (Responsive)
+        function resizeCanvases() {
+            const rect = chipCanvas.parentElement.getBoundingClientRect();
+            chipCanvas.width = rect.width * window.devicePixelRatio;
+            chipCanvas.height = rect.height * window.devicePixelRatio;
+            chipCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+            const sRect = signalCanvas.parentElement.getBoundingClientRect();
+            signalCanvas.width = sRect.width * window.devicePixelRatio;
+            signalCanvas.height = sRect.height * window.devicePixelRatio;
+            signalCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // Kontrol Olayları
+        sliderLoad.addEventListener('input', (e) => {
+            state.cpuLoad = parseInt(e.target.value);
+            document.getElementById('lbl-load').textContent = '%' + state.cpuLoad;
+        });
+
+        sliderPump.addEventListener('input', (e) => {
+            state.pumpSpeed = parseInt(e.target.value);
+            document.getElementById('lbl-pump').textContent = '%' + state.pumpSpeed;
+        });
+
+        toggleAi.addEventListener('change', (e) => {
+            state.aiEnabled = e.target.checked;
+            showToast(state.aiEnabled ? "🤖 Yapay Zekâ Termal Dengeleme Aktif!" : "Manuel Kontrol Moduna Geçildi.");
+        });
+
+        // Oyunu Başlat / Durdur
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            state.isGameRunning = !state.isGameRunning;
+            const btn = document.getElementById('btn-start-game');
+            if (state.isGameRunning) {
+                state.score = 0;
+                state.coreTemp = 55;
+                state.coolantEnergy = 100;
+                state.hotspots = [];
+                btn.textContent = "⏸ Oyunu Duraklat";
+                elStatus.textContent = "DURUM: TERMAL SAVUNMA AKTİF";
+                elStatus.style.color = "#facc15";
+                showToast("🔥 Termal Savunma Başladı! Sıcak noktalara tıklayarak soğutun!");
+            } else {
+                btn.textContent = "▶ Termal Savunma Oyununu Başlat";
+                elStatus.textContent = "DURUM: DURAKLATILDI";
+                elStatus.style.color = "#00f3ff";
+            }
+        });
+
+        // Acil Kriyojenik Soğutma Darbesi
+        document.getElementById('btn-pulse-cool').addEventListener('click', () => {
+            if (state.coolantEnergy >= 25) {
+                state.coolantEnergy -= 25;
+                state.coreTemp = Math.max(30, state.coreTemp - 18);
+                state.hotspots = [];
+                spawnCoolWave();
+                showToast("❄️ Kriyojenik Soğutma Dalgası Uygulandı (-18°C)");
+            } else {
+                showToast("⚠️ Yetersiz soğutma enerjisi! Yenilenmesini bekleyin.");
+            }
+        });
+
+        // Sistemi Sıfırla
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            state.coreTemp = 42;
+            state.cpuLoad = 50;
+            state.pumpSpeed = 45;
+            state.coolantEnergy = 100;
+            state.score = 0;
+            state.hotspots = [];
+            state.isGameRunning = false;
+            sliderLoad.value = 50;
+            sliderPump.value = 45;
+            document.getElementById('lbl-load').textContent = '%50';
+            document.getElementById('lbl-pump').textContent = '%45';
+            document.getElementById('btn-start-game').textContent = "▶ Termal Savunma Oyununu Başlat";
+            elStatus.textContent = "DURUM: İZLEME MODU";
+            showToast("🔄 Termal sistem fabrika ayarlarına döndürüldü.");
+        });
+
+        // Kanvas Üzerinde Tıklama / Dokunma Etkileşimi (Hem Mobil Hem Masaüstü)
+        function handleCanvasInteract(clientX, clientY) {
+            const rect = chipCanvas.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            // Soğutma halkası efekti oluştur
+            for (let i = 0; i < 14; i++) {
+                const angle = (Math.PI * 2 / 14) * i;
+                state.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * 2.5,
+                    vy: Math.sin(angle) * 2.5,
+                    life: 1.0,
+                    type: 'cool'
+                });
+            }
+
+            // Sıcak noktalara isabet kontrolü
+            let hit = false;
+            for (let i = state.hotspots.length - 1; i >= 0; i--) {
+                const hs = state.hotspots[i];
+                const dist = Math.hypot(x - hs.x, y - hs.y);
+                if (dist <= hs.radius + 18) {
+                    state.hotspots.splice(i, 1);
+                    state.coreTemp = Math.max(32, state.coreTemp - 4.5);
+                    state.score += 100;
+                    hit = true;
+                }
+            }
+
+            if (!hit) {
+                state.coreTemp = Math.max(32, state.coreTemp - 1.2);
+            }
+        }
+
+        chipCanvas.addEventListener('pointerdown', (e) => {
+            handleCanvasInteract(e.clientX, e.clientY);
+        });
+
+        function spawnCoolWave() {
+            const w = chipCanvas.clientWidth;
+            const h = chipCanvas.clientHeight;
+            for (let i = 0; i < 45; i++) {
+                state.particles.push({
+                    x: w / 2 + (Math.random() - 0.5) * 180,
+                    y: h / 2 + (Math.random() - 0.5) * 120,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: -Math.random() * 3 - 1,
+                    life: 1.2,
+                    type: 'cool'
+                });
+            }
+        }
+
+        /* ==========================================================================
+           4. ÇİZİM VE FİZİK DÖNGÜSÜ (60 FPS)
+           ========================================================================== */
+        let signalHistory = new Array(60).fill(0);
+
+        function updateSimulation(dt) {
+            state.time += dt;
+
+            // Yapay Zekâ Otomatik Kontrolü
+            if (state.aiEnabled) {
+                if (state.coreTemp > 65 && state.pumpSpeed < 95) {
+                    state.pumpSpeed = Math.min(100, state.pumpSpeed + 0.5);
+                    sliderPump.value = Math.round(state.pumpSpeed);
+                    document.getElementById('lbl-pump').textContent = '%' + Math.round(state.pumpSpeed);
+                } else if (state.coreTemp < 48 && state.pumpSpeed > 30) {
+                    state.pumpSpeed = Math.max(30, state.pumpSpeed - 0.3);
+                    sliderPump.value = Math.round(state.pumpSpeed);
+                    document.getElementById('lbl-pump').textContent = '%' + Math.round(state.pumpSpeed);
+                }
+            }
+
+            // Oyun modunda rastgele yük dalgalanması ve sıcak nokta üretimi
+            if (state.isGameRunning) {
+                state.score += 1;
+                if (Math.random() < 0.025 && state.hotspots.length < 5) {
+                    const w = chipCanvas.clientWidth;
+                    const h = chipCanvas.clientHeight;
+                    state.hotspots.push({
+                        x: w * 0.3 + Math.random() * (w * 0.4),
+                        y: h * 0.3 + Math.random() * (h * 0.4),
+                        radius: 16,
+                        heat: 1
+                    });
+                }
+            }
+
+            // Sıcaklık Fiziği
+            const heatGen = (state.cpuLoad * 0.045) + (state.hotspots.length * 0.65);
+            const cooling = (state.pumpSpeed * 0.048) + 0.6;
+            state.coreTemp += (heatGen - cooling) * dt * 8;
+            state.coreTemp = Math.max(28, Math.min(115, state.coreTemp));
+
+            // Soğutma enerjisi yenilenmesi
+            state.coolantEnergy = Math.min(100, state.coolantEnergy + dt * 4);
+
+            // Sinyal Kararlılığı Hesabı
+            if (state.coreTemp > 80) {
+                state.signalStability = Math.max(15, Math.round(100 - (state.coreTemp - 80) * 2.4));
+            } else {
+                state.signalStability = 100;
+            }
+
+            // Kritik Aşırı Isınma Kontrolü (Oyun Bitişi)
+            if (state.isGameRunning && state.coreTemp >= 110) {
+                state.isGameRunning = false;
+                document.getElementById('btn-start-game').textContent = "▶ Yeniden Başlat";
+                elStatus.textContent = "KRİTİK ISI: TERMAL KAPATMA!";
+                elStatus.style.color = "#ff003c";
+                showToast("🔥 Çip 110°C sınırını aştı! Termal koruma devreye girdi.");
+            }
+
+            // Parçacık Güncelleme
+            if (state.coreTemp > 55 && Math.random() < (state.coreTemp / 120)) {
+                const w = chipCanvas.clientWidth;
+                const h = chipCanvas.clientHeight;
+                state.particles.push({
+                    x: w / 2 + (Math.random() - 0.5) * 110,
+                    y: h / 2 + (Math.random() - 0.5) * 65,
+                    vx: (Math.random() - 0.5) * 0.8,
+                    vy: -1.5 - Math.random() * 2,
+                    life: 1.0,
+                    type: 'fire'
+                });
+            }
+
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= dt * 1.1;
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+
+            // HUD Güncelleme
+            elTemp.textContent = Math.round(state.coreTemp) + "°C";
+            elTemp.style.color = state.coreTemp > 80 ? "#ff003c" : (state.coreTemp > 60 ? "#ff5e00" : "#00f3ff");
+            elSignal.textContent = "%" + state.signalStability;
+            elSignal.style.color = state.signalStability < 60 ? "#ff003c" : "#00ff88";
+            elCoolant.textContent = "%" + Math.round(state.coolantEnergy);
+            elScore.textContent = state.score;
+        }
+
+        function drawChipScene() {
+            const w = chipCanvas.clientWidth;
+            const h = chipCanvas.clientHeight;
+            chipCtx.clearRect(0, 0, w, h);
+
+            const cx = w / 2;
+            const cy = h / 2 + 15;
+
+            // 1. Arka Plan Devre Kartı (PCB) Izgarası
+            chipCtx.strokeStyle = "rgba(30, 41, 59, 0.45)";
+            chipCtx.lineWidth = 1;
+            const step = 32;
+            for (let x = 0; x < w; x += step) {
+                chipCtx.beginPath();
+                chipCtx.moveTo(x, 0);
+                chipCtx.lineTo(x, h);
+                chipCtx.stroke();
+            }
+            for (let y = 0; y < h; y += step) {
+                chipCtx.beginPath();
+                chipCtx.moveTo(0, y);
+                chipCtx.lineTo(w, y);
+                chipCtx.stroke();
+            }
+
+            // Isı Oranı (0.0 soğuk mavi -> 1.0 kızgın turuncu/kırmızı)
+            const heatRatio = Math.max(0, Math.min(1, (state.coreTemp - 35) / 70));
+
+            // 2. Çipten Çıkan Neon Veri ve Isı Yolları (Videodaki gibi parlayan hatlar)
+            const traceCount = 12;
+            for (let i = 0; i < traceCount; i++) {
+                const angle = (Math.PI * 2 / traceCount) * i + 0.25;
+                const startX = cx + Math.cos(angle) * 75;
+                const startY = cy + Math.sin(angle) * 45;
+                const midX = cx + Math.cos(angle) * 145;
+                const midY = cy + Math.sin(angle) * 90;
+                const endX = midX + (Math.cos(angle) > 0 ? 70 : -70);
+
+                chipCtx.beginPath();
+                chipCtx.moveTo(startX, startY);
+                chipCtx.lineTo(midX, midY);
+                chipCtx.lineTo(endX, midY);
+
+                // Soğutma aktifse mavi, sıcaksa turuncu neon parıltı
+                const isCoolingTrace = state.pumpSpeed > 55 && i % 2 === 0;
+                chipCtx.strokeStyle = isCoolingTrace ? "rgba(0, 243, 255, 0.75)" : `rgba(255, ${Math.round(160 - heatRatio * 120)}, 0, 0.75)`;
+                chipCtx.lineWidth = 2.5;
+                chipCtx.stroke();
+
+                // Hat üzerinde akan enerji sinyali noktası
+                const pulsePos = (state.time * (1.5 + state.cpuLoad / 50) + i * 0.3) % 1;
+                const px = startX + (midX - startX) * pulsePos;
+                const py = startY + (midY - startY) * pulsePos;
+                chipCtx.fillStyle = isCoolingTrace ? "#00f3ff" : "#ffae00";
+                chipCtx.beginPath();
+                chipCtx.arc(px, py, 3, 0, Math.PI * 2);
+                chipCtx.fill();
+            }
+
+            // 3. İzometrik Mikroişlemci Tabanı ve Soğutma Bariyeri (Videodaki mavi enerji kalkanı)
+            if (state.pumpSpeed > 35) {
+                chipCtx.save();
+                chipCtx.beginPath();
+                chipCtx.moveTo(cx, cy - 75);
+                chipCtx.lineTo(cx + 125, cy);
+                chipCtx.lineTo(cx, cy + 75);
+                chipCtx.lineTo(cx - 125, cy);
+                chipCtx.closePath();
+                chipCtx.strokeStyle = `rgba(0, 243, 255, ${Math.min(0.85, state.pumpSpeed / 100)})`;
+                chipCtx.lineWidth = 4;
+                chipCtx.shadowColor = "#00f3ff";
+                chipCtx.shadowBlur = 18;
+                chipCtx.stroke();
+                chipCtx.restore();
+            }
+
+            // Çip Alt Katman (Silikon Paket)
+            chipCtx.beginPath();
+            chipCtx.moveTo(cx, cy - 60);
+            chipCtx.lineTo(cx + 105, cy);
+            chipCtx.lineTo(cx, cy + 60);
+            chipCtx.lineTo(cx - 105, cy);
+            chipCtx.closePath();
+            chipCtx.fillStyle = "#161e2e";
+            chipCtx.fill();
+            chipCtx.strokeStyle = "#475569";
+            chipCtx.lineWidth = 2;
+            chipCtx.stroke();
+
+            // 4. Çekirdek Isı Haritası Katmanı (Silicon Die)
+            const coreGrad = chipCtx.createRadialGradient(cx, cy - 8, 5, cx, cy - 8, 70);
+            if (heatRatio < 0.4) {
+                coreGrad.addColorStop(0, "#00f3ff");
+                coreGrad.addColorStop(1, "#0284c7");
+            } else if (heatRatio < 0.75) {
+                coreGrad.addColorStop(0, "#facc15");
+                coreGrad.addColorStop(0.6, "#ff5e00");
+                coreGrad.addColorStop(1, "#9a3412");
+            } else {
+                coreGrad.addColorStop(0, "#ffffff");
+                coreGrad.addColorStop(0.4, "#ff5e00");
+                coreGrad.addColorStop(1, "#ff003c");
+            }
+
+            chipCtx.save();
+            chipCtx.beginPath();
+            chipCtx.moveTo(cx, cy - 46);
+            chipCtx.lineTo(cx + 76, cy - 8);
+            chipCtx.lineTo(cx, cy + 30);
+            chipCtx.lineTo(cx - 76, cy - 8);
+            chipCtx.closePath();
+            chipCtx.fillStyle = coreGrad;
+            chipCtx.shadowColor = heatRatio > 0.5 ? "#ff5e00" : "#00f3ff";
+            chipCtx.shadowBlur = 25;
+            chipCtx.fill();
+            chipCtx.strokeStyle = "#fff";
+            chipCtx.lineWidth = 1.5;
+            chipCtx.stroke();
+            chipCtx.restore();
+
+            // 5. Oyun Modu Sıcak Noktaları (Tıklanabilir Hedefler)
+            state.hotspots.forEach(hs => {
+                const pulse = Math.sin(state.time * 8) * 3;
+                chipCtx.beginPath();
+                chipCtx.arc(hs.x, hs.y, hs.radius + pulse, 0, Math.PI * 2);
+                chipCtx.fillStyle = "rgba(255, 0, 60, 0.35)";
+                chipCtx.fill();
+                chipCtx.strokeStyle = "#ff003c";
+                chipCtx.lineWidth = 2;
+                chipCtx.stroke();
+
+                chipCtx.fillStyle = "#fff";
+                chipCtx.font = "bold 10px sans-serif";
+                chipCtx.textAlign = "center";
+                chipCtx.fillText("ISI!", hs.x, hs.y + 3);
+            });
+
+            // 6. Alev ve Soğutma Parçacıkları
+            state.particles.forEach(p => {
+                chipCtx.beginPath();
+                chipCtx.arc(p.x, p.y, p.type === 'fire' ? 4 * p.life : 3.5 * p.life, 0, Math.PI * 2);
+                if (p.type === 'fire') {
+                    chipCtx.fillStyle = `rgba(255, ${Math.round(120 * p.life)}, 0, ${p.life * 0.8})`;
+                } else {
+                    chipCtx.fillStyle = `rgba(0, 243, 255, ${p.life * 0.9})`;
+                }
+                chipCtx.fill();
+            });
+        }
+
+        function drawSignalWave() {
+            const w = signalCanvas.clientWidth;
+            const h = signalCanvas.clientHeight;
+            signalCtx.clearRect(0, 0, w, h);
+
+            // Yeni sinyal noktası ekle (Sıcaklık arttıkça sinyal genliği ve gürültüsü artar)
+            const noise = (state.coreTemp > 75) ? (Math.random() - 0.5) * 28 : (Math.random() - 0.5) * 4;
+            const val = Math.sin(state.time * (4 + state.cpuLoad / 15)) * (12 + state.cpuLoad * 0.18) + noise;
+            signalHistory.push(val);
+            signalHistory.shift();
+
+            signalCtx.beginPath();
+            const sliceWidth = w / (signalHistory.length - 1);
+            for (let i = 0; i < signalHistory.length; i++) {
+                const x = i * sliceWidth;
+                const y = (h / 2) + signalHistory[i];
+                if (i === 0) signalCtx.moveTo(x, y);
+                else signalCtx.lineTo(x, y);
+            }
+
+            signalCtx.strokeStyle = state.coreTemp > 80 ? "#ff003c" : (state.coreTemp > 60 ? "#ff5e00" : "#00f3ff");
+            signalCtx.lineWidth = 2;
+            signalCtx.stroke();
+        }
+
+        // Ana Animasyon Döngüsü
+        let lastTime = performance.now();
+        function mainLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            updateSimulation(dt);
+            drawChipScene();
+            drawSignalWave();
+
+            requestAnimationFrame(mainLoop);
+        }
+
+        window.addEventListener('load', () => {
+            resizeCanvases();
+            requestAnimationFrame(mainLoop);
+        });
+    </script>
+</body>
+</html>
